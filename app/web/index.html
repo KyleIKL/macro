@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>宏观风险平台控制台</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 12px; }
+    textarea, input, button { width: 100%; margin: 6px 0; padding: 8px; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    .card { border:1px solid #ddd; border-radius:8px; padding:12px; margin-bottom:12px; }
+    pre { background:#f5f5f5; padding:10px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <h1>宏观风险预测平台控制台</h1>
+
+  <div class="card">
+    <h3>爬虫控制面板</h3>
+    <label>网址列表（每行一个）</label>
+    <textarea id="urls" rows="5">https://www.stats.gov.cn
+https://www.pbc.gov.cn</textarea>
+
+    <div class="row">
+      <div>
+        <label>爬取间隔（秒）</label>
+        <input id="interval" type="number" value="900" min="60" />
+      </div>
+      <div>
+        <label>每轮最多抓取网址数</label>
+        <input id="max_pages" type="number" value="5" min="1" max="100" />
+      </div>
+    </div>
+
+    <label><input id="auto" type="checkbox" /> 自动爬取</label>
+    <button onclick="saveConfig()">保存配置</button>
+    <button onclick="startCrawler()">启动爬虫</button>
+    <button onclick="stopCrawler()">停止爬虫</button>
+    <pre id="status"></pre>
+  </div>
+
+  <div class="card">
+    <h3>预测</h3>
+    <input id="horizon" type="number" value="7" min="1" max="60" />
+    <button onclick="predict()">执行预测</button>
+    <pre id="predict_out"></pre>
+  </div>
+
+  <div class="card">
+    <h3>最近爬虫数据</h3>
+    <button onclick="loadItems()">刷新数据</button>
+    <pre id="items"></pre>
+  </div>
+
+<script>
+async function loadConfig(){
+  const r = await fetch('/api/control/config');
+  const c = await r.json();
+  document.getElementById('urls').value = c.urls.join('\n');
+  document.getElementById('interval').value = c.interval_seconds;
+  document.getElementById('max_pages').value = c.max_pages_per_round;
+  document.getElementById('auto').checked = c.auto_crawl;
+}
+
+async function saveConfig(){
+  const body = {
+    urls: document.getElementById('urls').value.split('\n').map(x=>x.trim()).filter(Boolean),
+    interval_seconds: Number(document.getElementById('interval').value),
+    auto_crawl: document.getElementById('auto').checked,
+    max_pages_per_round: Number(document.getElementById('max_pages').value)
+  };
+  const r = await fetch('/api/control/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  document.getElementById('status').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function startCrawler(){
+  const r = await fetch('/api/control/start', {method:'POST'});
+  document.getElementById('status').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function stopCrawler(){
+  const r = await fetch('/api/control/stop', {method:'POST'});
+  document.getElementById('status').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function loadItems(){
+  const r = await fetch('/api/data/items?limit=10');
+  document.getElementById('items').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function predict(){
+  const body = { horizon: Number(document.getElementById('horizon').value)};
+  const r = await fetch('/api/predict/risk', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  document.getElementById('predict_out').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+loadConfig();
+</script>
+</body>
+</html>
